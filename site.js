@@ -2,9 +2,9 @@
 (function(){
 'use strict';
 var CFG={
-  // Form delivery URL (accepts a JSON POST, answers {"success":"true"}).
+  // Google Apps Script "CBAI website forms", owned by the CBAI Google account. Emails each lead to the CBAI inbox.
   // While it is empty, or if it fails, the visitor gets a ready-to-send email instead.
-  endpoint:'',
+  endpoint:'https://script.google.com/macros/s/AKfycbzUCkqQ5eKfQ3Ss3dyf0ldrHG1O5J8p2JaKaEjtAqaw8B559cL6mKKf7xGzAgR5XQWwCg/exec',
   email:'CapeBretonAIServices@gmail.com',
   booking:'https://api.leadconnectorhq.com/widget/booking/DgGSXap9g3fHGGPrjPCV'
 };
@@ -102,10 +102,9 @@ function submitLead(data){
   LASTURL='mailto:'+CFG.email+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(LAST);
   function byEmail(){location.href=LASTURL;return 'mail'}
   if(!CFG.endpoint||!window.fetch)return Promise.resolve(byEmail());
-  var send={_subject:subject,_template:'table'};Object.keys(data).forEach(function(k){send[k]=data[k]});
-  if(/^\S+@\S+\.\S+$/.test(data.contact||''))send._replyto=data.contact;
+  // text/plain on purpose: Apps Script cannot answer the browser's pre-check that JSON requests trigger.
   var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},15000);
-  return fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(send),signal:ctl?ctl.signal:undefined})
+  return fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined})
     .then(function(r){if(!r.ok)throw new Error('bad');return r.json()})
     .then(function(r){clearTimeout(tm);if(String(r.success)!=='true')throw new Error(r.message||'not accepted');return 'sent'})
     .catch(function(){clearTimeout(tm);return byEmail()});

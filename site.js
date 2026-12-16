@@ -69,7 +69,7 @@ var AUTO={
  estimate:{t:'Estimate sent',r:'Automatic follow-up',s:[['Estimate goes out','From your quoting tool.'],['Check-in two days later','Short and friendly.'],['Questions get answered','So the quote does not stall.'],['Stops when they reply','No awkward extra messages.']],m:'Hi Dana, just checking in on the estimate we sent Monday. Any questions I can answer?'},
  old:{t:'Old customer',r:'Reactivation campaign',s:[['Past customers are listed','From your CRM or invoices.'],['A useful message goes out','A seasonal reminder, not spam.'],['Replies are handled','Questions answered, times offered.'],['Bookings land in your calendar','From customers you already earned.']],m:'Hi Pat, it has been about a year since your last service. Want us to get you booked before the busy season?'},
  appt:{t:'Appointment',r:'Automatic reminders',s:[['Appointment is booked','By your team or by the AI.'],['Confirmation sent','With date, time and what to expect.'],['Reminder the day before','With a one-tap confirm.'],['Reschedules are handled','Before they turn into no-shows.']],m:'Reminder: we will see you tomorrow at 9:00 am. Reply C to confirm or R to reschedule.'},
- done:{t:'Completed job',r:'Review request',s:[['Job is marked complete','In the software you already use.'],['Thank-you text goes out','A few hours later.'],['Review link included','One tap to your Google page.'],['Unhappy replies come to you','Privately, so you can fix it.']],m:'Thanks for choosing us today. If you were happy with the work, a quick review would mean a lot: [your link]'},
+ done:{t:'Completed job',r:'Review request',s:[['Job is marked complete','In the software you already use.'],['Thank-you text goes out','A few hours later.'],['Review link included','One tap to your Google page.'],['Replies come to you','So you can thank them or fix a problem.']],m:'Thanks for choosing us today. If you have a minute, an honest review would mean a lot: [your link]'},
  newcust:{t:'New customer',r:'CRM entry',s:[['A new customer appears','From a call, form or booking.'],['Contact is created','No one types it in.'],['Notes and source are saved','Where they came from and what they asked.'],['Next step is scheduled','So nothing depends on memory.']],m:'New contact added: Jamie R. · Source: website form · Wants: duct cleaning quote · Next: call back today.'},
  question:{t:'Incoming question',r:'AI response',s:[['A question comes in','Text, chat, Facebook or email.'],['AI answers from your info','Hours, prices, service area, process.'],['Anything unusual is handed off','To a person, with context.'],['Every conversation is saved','So you can review and improve.']],m:'We are open Monday to Friday, 8 to 5. I can book you in or have someone call you. Which would you like?'}
 };
@@ -93,11 +93,13 @@ $$('[data-calc]').forEach(function(c){
 });
 
 /* lead submit */
+var LAST='',LASTURL='';
 function submitLead(data){
   data.page=location.pathname;data.source=(new URLSearchParams(location.search).get('utm_source'))||document.referrer||'direct';data.sent=new Date().toISOString();
   if(CFG.endpoint){return fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){if(!r.ok)throw new Error('bad');return 'sent'})}
-  var body=Object.keys(data).map(function(k){return k+': '+data[k]}).join('\n');
-  location.href='mailto:'+CFG.email+'?subject='+encodeURIComponent((data.form||'Website')+' request from '+(data.business||data.name||'website'))+'&body='+encodeURIComponent(body);
+  var body=Object.keys(data).filter(function(k){return k!=='hp_extra'}).map(function(k){return k+': '+data[k]}).join('\n');
+  delete data.hp_extra;LAST=body;LASTURL='mailto:'+CFG.email+'?subject='+encodeURIComponent((data.form||'Website')+' request from '+(data.business||data.name||'website'))+'&body='+encodeURIComponent(body);
+  location.href=LASTURL;
   return Promise.resolve('mail');
 }
 function validate(form){
@@ -115,9 +117,9 @@ $$('form[data-lead]').forEach(function(form){
     var btn=$('button[type=submit]',form),label=btn.textContent,data={form:form.dataset.lead};
     $$('input,select,textarea',form).forEach(function(el){if(el.name&&el.type!=='checkbox'&&el.type!=='radio')data[el.name]=el.value.trim()});
     if(form._extra)Object.keys(form._extra).forEach(function(k){data[k]=form._extra[k]});
-    if(data.website){return} // honeypot
+    if(data.hp_extra){return} // honeypot
     btn.disabled=true;btn.textContent='Sending…';var errBox=$('[data-form-error]',form);if(errBox)errBox.hidden=true;
-    submitLead(data).then(function(how){var ok=$('[data-ok]',form.parentNode);form.hidden=true;if(ok){ok.hidden=false;var m=$('[data-ok-mail]',ok);if(m)m.hidden=how!=='mail';ok.setAttribute('tabindex','-1');ok.focus()}})
+    submitLead(data).then(function(how){var ok=$('[data-ok]',form.parentNode);form.hidden=true;if(ok){ok.hidden=false;var m=$('[data-ok-mail]',ok);if(m)m.hidden=how!=='mail';if(how==='mail'){var ti=$('[data-ok-title]',ok),tk=$('.tick',ok);if(ti)ti.textContent='One more step: press send.';if(tk)tk.hidden=true;var ag=$('[data-mail-again]',ok),cp=$('[data-mail-copy]',ok);if(ag)ag.href=LASTURL;if(cp)cp.addEventListener('click',function(){navigator.clipboard.writeText('To: '+CFG.email+'\n\n'+LAST).then(function(){cp.textContent='Copied'},function(){cp.textContent='Copy did not work'})})}ok.setAttribute('tabindex','-1');ok.focus()}})
     .catch(function(){btn.disabled=false;btn.textContent=label;if(errBox){errBox.hidden=false;errBox.focus()}});
   });
 });
@@ -213,4 +215,11 @@ if(audit){
   s.setAttribute("data-resources-url", "https://widgets.leadconnectorhq.com/chat-widget/loader.js");
   s.setAttribute("data-widget-id", WIDGET_ID);
   document.body.appendChild(s);
+  // On phones the closed chat bubble sat on top of the Call / Audit bar. Lift it above the bar.
+  var tries=0,t=setInterval(function(){
+    var w=document.querySelector('chat-widget'),r=w&&w.shadowRoot;
+    if(r&&r.querySelector('.lc_text-widget')){clearInterval(t);var c=document.createElement('style');
+      c.textContent='@media (max-width:760px){:host([data-active="false"]) .lc_text-widget,:host([data-active="false"]) .lc_text-widget--bubble{bottom:88px!important}:host([data-active="false"]) .lc_text-widget--prompt,:host([data-active="false"]) [class*="prompt"]{display:none!important}}';
+      r.appendChild(c)}
+    else if(++tries>60)clearInterval(t)},500);
 })();

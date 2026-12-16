@@ -2,9 +2,9 @@
 (function(){
 'use strict';
 var CFG={
-  // Paste a form endpoint here (a URL that accepts a JSON POST) to receive leads directly.
-  // While it is empty, forms open the visitor's email app with everything filled in.
-  endpoint:'',
+  // FormSubmit (free, no account) emails each submission to the CBAI inbox.
+  // If it fails or is not confirmed yet, the visitor gets the ready-to-send email instead.
+  endpoint:'https://formsubmit.co/ajax/CapeBretonAIServices@gmail.com',
   email:'CapeBretonAIServices@gmail.com',
   booking:'https://api.leadconnectorhq.com/widget/booking/DgGSXap9g3fHGGPrjPCV'
 };
@@ -96,11 +96,19 @@ $$('[data-calc]').forEach(function(c){
 var LAST='',LASTURL='';
 function submitLead(data){
   data.page=location.pathname;data.source=(new URLSearchParams(location.search).get('utm_source'))||document.referrer||'direct';data.sent=new Date().toISOString();
-  if(CFG.endpoint){return fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){if(!r.ok)throw new Error('bad');return 'sent'})}
-  var body=Object.keys(data).filter(function(k){return k!=='hp_extra'}).map(function(k){return k+': '+data[k]}).join('\n');
-  delete data.hp_extra;LAST=body;LASTURL='mailto:'+CFG.email+'?subject='+encodeURIComponent((data.form||'Website')+' request from '+(data.business||data.name||'website'))+'&body='+encodeURIComponent(body);
-  location.href=LASTURL;
-  return Promise.resolve('mail');
+  delete data.hp_extra;
+  var subject=(data.form||'Website')+' request from '+(data.business||data.name||'website');
+  LAST=Object.keys(data).map(function(k){return k+': '+data[k]}).join('\n');
+  LASTURL='mailto:'+CFG.email+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(LAST);
+  function byEmail(){location.href=LASTURL;return 'mail'}
+  if(!CFG.endpoint||!window.fetch)return Promise.resolve(byEmail());
+  var send={_subject:subject,_template:'table'};Object.keys(data).forEach(function(k){send[k]=data[k]});
+  if(/^\S+@\S+\.\S+$/.test(data.contact||''))send._replyto=data.contact;
+  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},15000);
+  return fetch(CFG.endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(send),signal:ctl?ctl.signal:undefined})
+    .then(function(r){if(!r.ok)throw new Error('bad');return r.json()})
+    .then(function(r){clearTimeout(tm);if(String(r.success)!=='true')throw new Error(r.message||'not accepted');return 'sent'})
+    .catch(function(){clearTimeout(tm);return byEmail()});
 }
 function validate(form){
   var ok=true,first=null;

@@ -2,9 +2,9 @@
 (function(){
 'use strict';
 var CFG={
-  // FormSubmit (free, no account) emails each submission to the CBAI inbox.
-  // If it fails or is not confirmed yet, the visitor gets the ready-to-send email instead.
-  endpoint:'https://formsubmit.co/ajax/CapeBretonAIServices@gmail.com',
+  // Form delivery URL (accepts a JSON POST, answers {"success":"true"}).
+  // While it is empty, or if it fails, the visitor gets a ready-to-send email instead.
+  endpoint:'',
   email:'CapeBretonAIServices@gmail.com',
   booking:'https://api.leadconnectorhq.com/widget/booking/DgGSXap9g3fHGGPrjPCV'
 };
